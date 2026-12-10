@@ -24,3 +24,6 @@ Open this project in Android Studio with JDK 17 and Android SDK 36, sync Gradle,
 
 ## Hardware note
 The app reads values supplied by ESP32 firmware; it does not calibrate the voltage divider/current sensor. Confirm sensor scaling against a multimeter before relying on measurements. Low output alone cannot prove dust accumulation; shading, wiring, panel angle and sensor faults can also reduce readings.
+
+
+Latest CI configuration uses the runner's installed Android command-line tools and builds a debug APK on pushes to `main`.
