@@ -27,14 +27,10 @@ object Esp32Client {
             val energy = json.numberOrNull("energy_wh", "energy", "wh") ?: 0.0
             require(voltage >= 0 && current >= 0 && power >= 0) { "Sensor values cannot be negative" }
             return SolarReading(voltage, current, power, energy)
-        } finally {
-            connection.disconnect()
-        }
+        } finally { connection.disconnect() }
     }
-
     private fun JSONObject.number(vararg keys: String): Double =
         numberOrNull(*keys) ?: error("JSON is missing ${keys.first()} value")
-
     private fun JSONObject.numberOrNull(vararg keys: String): Double? {
         for (key in keys) if (has(key) && !isNull(key)) return optDouble(key)
         return null
