@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.solar.miuix"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.solar.miuix"
         minSdk = 26
