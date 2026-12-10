@@ -3,7 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-
 android {
     namespace = "com.solar.miuix"
     compileSdk = 36
@@ -21,7 +20,6 @@ android {
     }
 }
 kotlin { jvmToolchain(17) }
-
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.00"))
     implementation("androidx.activity:activity-compose:1.12.2")
