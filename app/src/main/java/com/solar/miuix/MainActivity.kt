@@ -5,8 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,6 +21,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
@@ -32,19 +37,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 
-private val Bg = Color(0xFF101318)
-private val Panel = Color(0xFF1B2028)
-private val Accent = Color(0xFF9AD85A)
-private val Muted = Color(0xFF9AA7B5)
+private val Bg = Color(0xFF070A10)
+private val Glass = Color(0xFF171E2B).copy(alpha = .66f)
+private val GlassStrong = Color(0xFF202A3A).copy(alpha = .82f)
+private val Accent = Color(0xFF75B7FF)
+private val Accent2 = Color(0xFF9B8CFF)
+private val Muted = Color(0xFFA6B2C4)
+private val White = Color(0xFFF4F7FC)
+private val GlassBorder = Color.White.copy(alpha = .13f)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.decorView.systemUiVisibility = (
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        )
         setContent { MiuixTheme(colors = darkColorScheme()) { SolarApp() } }
     }
 }
@@ -85,28 +99,58 @@ private fun SolarApp() {
         }
     }
 
-    Scaffold(
-        containerColor = Bg,
-        bottomBar = {
-            NavigationBar(containerColor = Panel) {
-                NavigationBarItem(tab == 0, { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
-                NavigationBarItem(tab == 1, { tab = 1 }, icon = { Icon(Icons.Default.Analytics, null) }, label = { Text("Analytics") })
-                NavigationBarItem(tab == 2, { tab = 2 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        AmbientBackdrop()
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = { GlassNavigationBar(tab) { tab = it } },
+            contentWindowInsets = WindowInsets(0)
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (tab) {
+                    0 -> HomePage(Modifier.fillMaxSize(), reading, connected, error, panelCount, history) {
+                        if (panelCount < 3) panelCount++
+                    }
+                    1 -> AnalyticsPage(Modifier.fillMaxSize(), reading, history, panelCount)
+                    else -> SettingsPage(
+                        Modifier.fillMaxSize(), host, { host = it }, endpoint, { endpoint = it },
+                        autoRefresh, { autoRefresh = it }, refreshSeconds, { refreshSeconds = it.coerceIn(1, 60) },
+                        busy, connected, error, { scope.launch { fetch() } }
+                    )
+                }
             }
-        }
-    ) { padding ->
-        when (tab) {
-            0 -> HomePage(Modifier.padding(padding), reading, connected, error, panelCount, history) {
-                if (panelCount < 3) panelCount++
-            }
-            1 -> AnalyticsPage(Modifier.padding(padding), reading, history, panelCount)
-            else -> SettingsPage(
-                Modifier.padding(padding), host, { host = it }, endpoint, { endpoint = it },
-                autoRefresh, { autoRefresh = it }, refreshSeconds, { refreshSeconds = it.coerceIn(1, 60) },
-                busy, connected, error, { scope.launch { fetch() } }
-            )
         }
     }
+}
+
+@Composable
+private fun AmbientBackdrop() {
+    Canvas(Modifier.fillMaxSize()) {
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF245A9B).copy(alpha = .24f), Color.Transparent), center = Offset(size.width * .12f, size.height * .12f), radius = size.width * .72f), radius = size.width * .72f, center = Offset(size.width * .12f, size.height * .12f))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF6550B8).copy(alpha = .18f), Color.Transparent), center = Offset(size.width * .92f, size.height * .48f), radius = size.width * .62f), radius = size.width * .62f, center = Offset(size.width * .92f, size.height * .48f))
+    }
+}
+
+@Composable
+private fun GlassCard(
+    modifier: Modifier = Modifier,
+    radius: Int = 26,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(radius.dp)
+    Column(
+        modifier.shadow(18.dp, shape, clip = false)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = .105f), Glass, Color(0xFF101827).copy(alpha = .76f))))
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .24f), GlassBorder, Color.White.copy(alpha = .055f))), shape)
+            .padding(18.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun Eyebrow(text: String) {
+    Text(text, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
 }
 
 @Composable
@@ -114,63 +158,73 @@ private fun HomePage(
     modifier: Modifier, reading: SolarReading?, connected: Boolean, error: String,
     panelCount: Int, history: List<Double>, onAddPanel: () -> Unit
 ) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Column {
-                MiuixText("SOLAR MONITOR", color = Muted, fontSize = 12.sp)
-                MiuixText("Energy overview", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text(if (connected) "● ESP32 connected" else "● Waiting for ESP32", color = if (connected) Accent else Color(0xFFFFB45E))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(if (connected) Color(0xFF6FE0A5) else Color(0xFFFFB86B)))
+                    Spacer(Modifier.width(8.dp))
+                    Eyebrow(if (connected) "SYSTEM ONLINE" else "WAITING FOR ESP32")
+                }
+                Text("Solar overview", color = White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("Live energy from your solar panel", color = Muted, fontSize = 14.sp)
             }
         }
         item {
-            MiuixCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
-                Column(Modifier.fillMaxWidth().background(Panel).padding(20.dp)) {
-                    Text("LIVE SOLAR OUTPUT", color = Muted, fontSize = 11.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        MiuixText(reading?.power?.let { "%.2f".format(it) } ?: "--.--", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(8.dp))
-                        Text("W", color = Accent, modifier = Modifier.padding(bottom = 8.dp))
+            GlassCard(Modifier.fillMaxWidth(), 30) {
+                Eyebrow("LIVE SOLAR OUTPUT")
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(reading?.power?.let { "%.2f".format(it) } ?: "--.--", color = White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(9.dp))
+                    Text("W", color = Accent, fontSize = 18.sp, modifier = Modifier.padding(bottom = 9.dp))
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("Voltage × current", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(18.dp))
+                PowerChart(history, Modifier.fillMaxWidth().height(72.dp))
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MetricCard("Voltage", reading?.let { "%.2f".format(it.voltage) } ?: "--", "VOLTS", Modifier.weight(1f), Accent)
+                MetricCard("Current", reading?.let { "%.2f".format(it.current) } ?: "--", "AMPS", Modifier.weight(1f), Accent2)
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MetricCard("Energy", reading?.let { "%.2f".format(it.energyWh) } ?: "--", "WATT-HOURS", Modifier.weight(1f), Color(0xFF7AD9B0))
+                MetricCard("Panels", "$panelCount / 3", "SLOTS", Modifier.weight(1f), Color(0xFFFFC27A))
+            }
+        }
+        item {
+            GlassCard(Modifier.fillMaxWidth(), 24) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Panel configuration", color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Add a slot for another panel", color = Muted, fontSize = 12.sp)
                     }
-                    Text("Calculated as voltage × current when power is not supplied.", color = Muted, fontSize = 11.sp)
+                    TextButton(onClick = onAddPanel, enabled = panelCount < 3) {
+                        Text("＋ Add", color = Accent)
+                    }
                 }
             }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("Voltage", reading?.let { "%.2f".format(it.voltage) } ?: "--", "V", Modifier.weight(1f))
-                MetricCard("Current", reading?.let { "%.2f".format(it.current) } ?: "--", "A", Modifier.weight(1f))
-            }
+        if (error.isNotBlank()) item {
+            GlassCard(Modifier.fillMaxWidth(), 18) { Text(error, color = Color(0xFFFFA59D), fontSize = 12.sp) }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("Energy", reading?.let { "%.2f".format(it.energyWh) } ?: "--", "Wh", Modifier.weight(1f))
-                MetricCard("Panels", "$panelCount / 3", "configured", Modifier.weight(1f))
-            }
-        }
-        item {
-            MiuixCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                Column(Modifier.background(Panel).padding(16.dp)) {
-                    MiuixText("Recent power", color = Color.White, fontSize = 17.sp)
-                    Spacer(Modifier.height(10.dp))
-                    PowerChart(history, Modifier.fillMaxWidth().height(100.dp))
-                }
-            }
-        }
-        item { OutlinedButton(onClick = onAddPanel, enabled = panelCount < 3, modifier = Modifier.fillMaxWidth()) { Text("Add solar panel slot") } }
-        if (error.isNotBlank()) item { Text(error, color = Color(0xFFFF9A8A), fontSize = 12.sp) }
-        item { Text("Low output may indicate dust, shade, wiring or sensor issues. Power alone cannot confirm dust.", color = Muted, fontSize = 11.sp) }
+        item { Text("A drop in output can indicate dust, shade, wiring or sensor issues. Power readings alone cannot confirm dust.", color = Muted, fontSize = 11.sp) }
     }
 }
 
 @Composable
-private fun MetricCard(title: String, value: String, unit: String, modifier: Modifier) {
-    MiuixCard(modifier = modifier, cornerRadius = 18.dp) {
-        Column(Modifier.fillMaxWidth().background(Panel).padding(14.dp)) {
-            MiuixText(title, color = Muted, fontSize = 12.sp)
-            Spacer(Modifier.height(9.dp))
-            MiuixText(value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(unit, color = Accent, fontSize = 11.sp)
-        }
+private fun MetricCard(title: String, value: String, unit: String, modifier: Modifier, tint: Color) {
+    GlassCard(modifier, 23) {
+        Text(title, color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(value, color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Text(unit, color = tint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
     }
 }
 
@@ -185,25 +239,35 @@ private fun PowerChart(values: List<Double>, modifier: Modifier = Modifier) {
             val y = size.height - (value.toFloat() / max) * size.height * .85f
             if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        drawPath(path, Accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+        drawPath(path, Accent.copy(alpha = .18f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx()))
+        drawPath(path, Brush.horizontalGradient(listOf(Accent, Accent2)), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.8.dp.toPx()))
     }
 }
 
 @Composable
 private fun AnalyticsPage(modifier: Modifier, reading: SolarReading?, history: List<Double>, panelCount: Int) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { MiuixText("Analytics", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            MiuixCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) {
-                Column(Modifier.background(Panel).padding(18.dp)) {
-                    MiuixText("Power trend", color = Color.White, fontSize = 18.sp)
-                    Spacer(Modifier.height(12.dp))
-                    PowerChart(history, Modifier.fillMaxWidth().height(160.dp))
-                    Text("Latest: ${reading?.let { "%.2f W".format(it.power) } ?: "--"}", color = Muted)
+            Eyebrow("PERFORMANCE")
+            Spacer(Modifier.height(8.dp))
+            Text("Analytics", color = White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Understand your solar generation", color = Muted, fontSize = 14.sp)
+        }
+        item {
+            GlassCard(Modifier.fillMaxWidth(), 28) {
+                Text("Power trend", color = White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text("Recent live samples", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(18.dp))
+                PowerChart(history, Modifier.fillMaxWidth().height(170.dp))
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Latest output", color = Muted, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    Text(reading?.let { "%.2f W".format(it.power) } ?: "--", color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-        item { MetricCard("Panel slots", panelCount.toString(), "configured", Modifier.fillMaxWidth()) }
+        item { MetricCard("Panel slots", panelCount.toString(), "CONFIGURED", Modifier.fillMaxWidth(), Accent) }
         item { Text("Trend data is kept in memory for this session. Persistent history needs local storage.", color = Muted, fontSize = 12.sp) }
     }
 }
@@ -214,35 +278,48 @@ private fun SettingsPage(
     autoRefresh: Boolean, onAuto: (Boolean) -> Unit, refreshSeconds: Int, onInterval: (Int) -> Unit,
     busy: Boolean, connected: Boolean, error: String, onTest: () -> Unit
 ) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { MiuixText("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            MiuixCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) {
-                Column(Modifier.background(Panel).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MiuixText("ESP32 connection", color = Color.White, fontSize = 18.sp)
-                    Text("Base URL", color = Muted, fontSize = 12.sp)
-                    TextInput(host, onHost, "http://192.168.4.1")
-                    Text("JSON endpoint", color = Muted, fontSize = 12.sp)
-                    TextInput(endpoint, onEndpoint, "/api/readings")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Automatic refresh", color = Color.White, modifier = Modifier.weight(1f))
-                        Switch(autoRefresh, onAuto)
+            Eyebrow("PREFERENCES")
+            Spacer(Modifier.height(8.dp))
+            Text("Settings", color = White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Configure your ESP32 connection", color = Muted, fontSize = 14.sp)
+        }
+        item {
+            GlassCard(Modifier.fillMaxWidth(), 27) {
+                Text("ESP32 connection", color = White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(16.dp))
+                Text("BASE URL", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                Spacer(Modifier.height(7.dp))
+                TextInput(host, onHost, "http://192.168.4.1")
+                Spacer(Modifier.height(14.dp))
+                Text("JSON ENDPOINT", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                Spacer(Modifier.height(7.dp))
+                TextInput(endpoint, onEndpoint, "/api/readings")
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Automatic refresh", color = White, fontSize = 14.sp)
+                        Text("Fetch readings in the background", color = Muted, fontSize = 11.sp)
                     }
-                    Text("Refresh interval: ${refreshSeconds}s", color = Muted)
-                    Slider(refreshSeconds.toFloat(), { onInterval(it.toInt()) }, valueRange = 1f..60f)
-                    Button(onClick = onTest, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (busy) "Connecting…" else "Test connection")
-                    }
-                    Text(if (connected) "Connected" else if (error.isNotBlank()) error else "Not connected", color = if (connected) Accent else Muted, fontSize = 12.sp)
+                    Switch(checked = autoRefresh, onCheckedChange = onAuto, colors = SwitchDefaults.colors(checkedThumbColor = White, checkedTrackColor = Accent))
                 }
+                Spacer(Modifier.height(12.dp))
+                Text("Refresh interval · ${refreshSeconds}s", color = Muted, fontSize = 12.sp)
+                Slider(value = refreshSeconds.toFloat(), onValueChange = { onInterval(it.toInt()) }, valueRange = 1f..60f, colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent))
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onTest, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF07111F))) {
+                    Text(if (busy) "Connecting…" else "Test connection", fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(if (connected) "● Connected to ESP32" else if (error.isNotBlank()) error else "○ Not connected", color = if (connected) Color(0xFF7AD9B0) else Muted, fontSize = 12.sp)
             }
         }
         item {
-            MiuixCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                Column(Modifier.background(Panel).padding(16.dp)) {
-                    MiuixText("Expected JSON", color = Color.White, fontSize = 16.sp)
-                    Text("{\"voltage\":12.4,\"current\":1.2,\"power\":14.88,\"energy_wh\":32.1}", color = Accent, fontSize = 11.sp)
-                }
+            GlassCard(Modifier.fillMaxWidth(), 22) {
+                Text("Expected JSON format", color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Text("{\"voltage\":12.4,\"current\":1.2,\"power\":14.88,\"energy_wh\":32.1}", color = Accent, fontSize = 11.sp)
             }
         }
     }
@@ -253,11 +330,54 @@ private fun TextInput(value: String, onValue: (String) -> Unit, hint: String) {
     BasicTextField(
         value = value, onValueChange = onValue, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF27303A)).padding(13.dp),
-        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+            .background(Color.White.copy(alpha = .055f))
+            .border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(15.dp))
+            .padding(14.dp),
+        textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 14.sp),
+        cursorBrush = Brush.verticalGradient(listOf(Accent, Accent2)),
         decorationBox = { inner ->
             if (value.isEmpty()) Text(hint, color = Muted, fontSize = 14.sp)
             inner()
         }
     )
 }
+
+@Composable
+private fun GlassNavigationBar(selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 12.dp, top = 8.dp)
+            .shadow(24.dp, RoundedCornerShape(34.dp))
+            .clip(RoundedCornerShape(34.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF29364B).copy(alpha = .84f), Color(0xFF101722).copy(alpha = .92f))))
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .07f))), RoundedCornerShape(34.dp))
+            .padding(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GlassNavItem("Home", Icons.Default.Home, selected == 0, Modifier.weight(1f)) { onSelect(0) }
+        GlassNavItem("Analytics", Icons.Default.Analytics, selected == 1, Modifier.weight(1f)) { onSelect(1) }
+        GlassNavItem("Settings", Icons.Default.Settings, selected == 2, Modifier.weight(1f)) { onSelect(2) }
+    }
+}
+
+@Composable
+private fun GlassNavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(27.dp)
+    Column(
+        modifier.clip(shape)
+            .background(if (selected) Brush.linearGradient(listOf(Color.White.copy(alpha = .22f), Color(0xFF5E8FCB).copy(alpha = .19f))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+            .then(if (selected) Modifier.border(1.dp, Color.White.copy(alpha = .20f), shape) else Modifier)
+            .clickableNoRipple(onClick)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = if (selected) Accent else Muted, modifier = Modifier.size(21.dp))
+        Text(label, color = if (selected) White else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
+    this.then(Modifier.clickableWithoutIndication(onClick))
+
