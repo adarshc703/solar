@@ -3,9 +3,10 @@ package com.solar.miuix
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.solar.miuix.data.Esp32Client
 import com.solar.miuix.data.SolarReading
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -363,23 +368,26 @@ private fun GlassNavigationBar(selected: Int, onSelect: (Int) -> Unit) {
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(62.dp)) {
             val tabWidth = maxWidth / 3
-            val indicatorX by animateDpAsState(
-                targetValue = tabWidth * selected,
-                animationSpec = spring(dampingRatio = .68f, stiffness = 430f),
-                label = "liquidTabPosition"
-            )
-            val indicatorScale by animateFloatAsState(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = .42f, stiffness = 520f),
-                label = "liquidTabScale"
-            )
+            val density = LocalDensity.current
+            val indicatorX = remember { Animatable(0f) }
+            val indicatorStretch = remember { Animatable(1f) }
+            LaunchedEffect(selected, tabWidth) {
+                val target = with(density) { (tabWidth * selected).toPx() }
+                coroutineScope {
+                    launch {
+                        indicatorStretch.animateTo(1.18f, animationSpec = tween(95))
+                        indicatorStretch.animateTo(1f, animationSpec = spring(dampingRatio = .42f, stiffness = 420f))
+                    }
+                    indicatorX.animateTo(target, animationSpec = spring(dampingRatio = .72f, stiffness = 360f))
+                }
+            }
             // The glass capsule glides between tabs with a soft spring and slight overshoot.
             Box(
-                Modifier.offset(x = indicatorX, y = 3.dp)
+                Modifier.offset { IntOffset(indicatorX.value.roundToInt(), with(density) { 3.dp.roundToPx() }) }
                     .width(tabWidth).height(56.dp)
                     .graphicsLayer {
-                        scaleX = indicatorScale
-                        scaleY = indicatorScale
+                        scaleX = indicatorStretch.value
+                        scaleY = 2f - indicatorStretch.value
                     }
                     .clip(RoundedCornerShape(29.dp))
                     .background(Brush.linearGradient(listOf(Color.White.copy(alpha = .22f), Color(0xFF5E8FCB).copy(alpha = .20f), Color.White.copy(alpha = .08f))))
