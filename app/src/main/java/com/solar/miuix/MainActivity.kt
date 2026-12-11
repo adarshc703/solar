@@ -3,11 +3,15 @@ package com.solar.miuix
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -346,36 +350,86 @@ private fun TextInput(value: String, onValue: (String) -> Unit, hint: String) {
 
 @Composable
 private fun GlassNavigationBar(selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 12.dp, top = 8.dp)
-            .shadow(24.dp, RoundedCornerShape(34.dp))
-            .clip(RoundedCornerShape(34.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF29364B).copy(alpha = .84f), Color(0xFF101722).copy(alpha = .92f))))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .07f))), RoundedCornerShape(34.dp))
-            .padding(7.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val outerShape = RoundedCornerShape(34.dp)
+    Box(
+        Modifier.fillMaxWidth()
+            .padding(start = 18.dp, end = 18.dp, bottom = 12.dp, top = 8.dp)
+            .shadow(24.dp, outerShape)
+            .clip(outerShape)
+            .background(Brush.linearGradient(listOf(Color(0xFF29364B).copy(alpha = .84f), Color(0xFF101722).copy(alpha = .94f))))
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .07f))), outerShape)
+            .padding(6.dp)
     ) {
-        GlassNavItem("Home", Icons.Default.Home, selected == 0, Modifier.weight(1f)) { onSelect(0) }
-        GlassNavItem("Analytics", Icons.Default.Analytics, selected == 1, Modifier.weight(1f)) { onSelect(1) }
-        GlassNavItem("Settings", Icons.Default.Settings, selected == 2, Modifier.weight(1f)) { onSelect(2) }
+        BoxWithConstraints(Modifier.fillMaxWidth().height(62.dp)) {
+            val tabWidth = maxWidth / 3
+            val indicatorX by animateDpAsState(
+                targetValue = tabWidth * selected,
+                animationSpec = spring(dampingRatio = .68f, stiffness = 430f),
+                label = "liquidTabPosition"
+            )
+            val indicatorScale by animateFloatAsState(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = .42f, stiffness = 520f),
+                label = "liquidTabScale"
+            )
+            // The glass capsule glides between tabs with a soft spring and slight overshoot.
+            Box(
+                Modifier.offset(x = indicatorX, y = 3.dp)
+                    .width(tabWidth).height(56.dp)
+                    .graphicsLayer {
+                        scaleX = indicatorScale
+                        scaleY = indicatorScale
+                    }
+                    .clip(RoundedCornerShape(29.dp))
+                    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = .22f), Color(0xFF5E8FCB).copy(alpha = .20f), Color.White.copy(alpha = .08f))))
+                    .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(29.dp))
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                GlassNavItem("Home", Icons.Default.Home, selected == 0, Modifier.weight(1f)) { onSelect(0) }
+                GlassNavItem("Analytics", Icons.Default.Analytics, selected == 1, Modifier.weight(1f)) { onSelect(1) }
+                GlassNavItem("Settings", Icons.Default.Settings, selected == 2, Modifier.weight(1f)) { onSelect(2) }
+            }
+        }
     }
 }
 
 @Composable
 private fun GlassNavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(27.dp)
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.16f else 1f,
+        animationSpec = spring(dampingRatio = .48f, stiffness = 520f),
+        label = "navIconScale"
+    )
+    val iconLift by animateFloatAsState(
+        targetValue = if (selected) -2f else 0f,
+        animationSpec = spring(dampingRatio = .55f, stiffness = 460f),
+        label = "navIconLift"
+    )
     Column(
-        modifier.clip(shape)
-            .background(if (selected) Brush.linearGradient(listOf(Color.White.copy(alpha = .22f), Color(0xFF5E8FCB).copy(alpha = .19f))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-            .then(if (selected) Modifier.border(1.dp, Color.White.copy(alpha = .20f), shape) else Modifier)
+        modifier.fillMaxHeight()
+            .clip(RoundedCornerShape(27.dp))
             .clickableNoRipple(onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, tint = if (selected) Accent else Muted, modifier = Modifier.size(21.dp))
-        Text(label, color = if (selected) White else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (selected) Accent else Muted,
+            modifier = Modifier.size(22.dp).graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+                translationY = iconLift
+            }
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label,
+            color = if (selected) White else Muted,
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
     }
 }
 
